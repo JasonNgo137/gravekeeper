@@ -77,9 +77,19 @@ class DeadlockApi:
         data = await self._get(f"/v1/matches/{match_id}/metadata")
         return parse_match(data) if data else None
 
-    async def steam_name(self, account_id):
-        profiles = await self._get("/v1/players/steam", account_ids=account_id)
-        return profiles[0]["personaname"] if profiles else None
+    async def recent_matches(self, account_ids, since):
+        # ids of every game these accounts played since then, oldest first.
+        # one request covers 100 people, so checking a whole server is cheap
+        found = set()
+        for start in range(0, len(account_ids), 100):
+            matches = await self._get(
+                "/v1/matches/metadata",
+                account_ids=",".join(map(str, account_ids[start:start + 100])),
+                min_unix_timestamp=int(since.timestamp()),
+                match_mode="ranked,unranked,private_lobby",
+            )
+            found.update(match["match_id"] for match in matches or [])
+        return sorted(found)
 
     async def hero_names(self):
         # heroes barely ever change, so asking once per run is plenty

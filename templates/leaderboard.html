@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard{% endblock %}
+{% block content %}
+<h1>Gravekeeper</h1>
+<section id="stats">
+<dl>
+<dt>Active members</dt><dd>{{ "{:,}".format(stats.members) }}</dd>
+<dt>Points earned</dt><dd>{{ "{:,}".format(stats.points) }}</dd>
+<dt>Games logged</dt><dd>{{ "{:,}".format(stats.games) }}</dd>
+<dt>Events logged</dt><dd>{{ "{:,}".format(stats.events) }}</dd>
+</dl>
+</section>
+
+<section id="leaderboard">
+<h2>Top members this {{ period }}</h2>
+<nav>
+<a href="/?period=week">This week</a>
+<a href="/?period=month">This month</a>
+</nav>
+{% if members %}
+<table>
+<thead>
+<tr><th>Place</th><th>Member</th>{% if ranks %}<th>Rank</th>{% endif %}<th>Points</th></tr>
+</thead>
+<tbody>
+{% for member in members %}
+<tr><td>{{ loop.index }}</td><td><a href="/members/{{ member.id }}">{{ member.name }}</a></td>{% if ranks %}<td>{{ member.rank.name if member.rank }}</td>{% endif %}<td>{{ member.points }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>No points earned this {{ period }} yet.</p>
+{% endif %}
+</section>
+
+{% if ranks %}
+<section id="ranks">
+<h2>Ranks</h2>
+<table>
+<thead>
+<tr><th>Rank</th><th>Total points</th></tr>
+</thead>
+<tbody>
+{% for rank in ranks|reverse %}
+<tr><td>{{ rank.name }}</td><td>{{ rank.points }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</section>
+{% endif %}
+{% endblock %}

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from deadlock_api import ApiError, Match, Player, parse_match
-from game_log import LogGameForm, parse_account_id, parse_match_id, problem_with, summary
+from game_log import NORMAL, LogGameForm, parse_match_id, problem_with, summary
 from points import PointsStore
 
 GUILD = 1
@@ -25,17 +25,6 @@ def make_match(size=12, **changes):
 
 
 class ParseTest(unittest.TestCase):
-    def test_account_ids_and_links(self):
-        for text in (
-            "1871021649",
-            " 76561199831287377 ",
-            "https://steamcommunity.com/profiles/76561199831287377/",
-            "https://statlocker.gg/profile/1871021649",
-        ):
-            self.assertEqual(parse_account_id(text), 1871021649, text)
-        for text in ("", "0", "jason", "https://steamcommunity.com/id/12345", "99999999999"):
-            self.assertIsNone(parse_account_id(text), text)
-
     def test_match_ids(self):
         self.assertEqual(parse_match_id(" 155691241 "), 155691241)
         for text in ("", "-5", "12/../34", "abc", "9" * 20):
@@ -62,7 +51,7 @@ class ProblemTest(unittest.TestCase):
 class SummaryTest(unittest.TestCase):
     def test_longest_summary_fits_in_a_discord_message(self):
         members = {i: 10**18 + i for i in range(1, 13)}
-        text = summary(make_match(), {1: "A Long Hero Name"}, members, 10**18 + 1, 1000, "*" * 100, "*" * 300)
+        text = summary(make_match(), {1: "A Long Hero Name"}, members, 10**18 + 1, 1000, "*" * 300)
         self.assertLessEqual(len(text), 2000)
         self.assertIn("Winner: Team 2", text)
 
@@ -77,14 +66,20 @@ class LogGameFormTest(unittest.IsolatedAsyncioTestCase):
             match=AsyncMock(return_value=make_match()), hero_names=AsyncMock(return_value={1: "Infernus"})
         )
 
-    async def submit(self, match_id="555"):
+    async def submit(self, match_id="555", user_id=ALICE, game_type=NORMAL):
         form = LogGameForm()
         form.match_id._value = match_id
+        form.game_type._values = [str(game_type)]
+        self.old_post = AsyncMock()
+        channel = SimpleNamespace(get_partial_message=lambda message_id: self.old_post)
         interaction = SimpleNamespace(
-            client=SimpleNamespace(api=self.api, points=self.store),
-            guild_id=GUILD, user=SimpleNamespace(id=ALICE), created_at=NOW,
+            client=SimpleNamespace(
+                api=self.api, points=self.store, get_partial_messageable=lambda channel_id, guild_id: channel
+            ),
+            guild_id=GUILD, channel_id=5, user=SimpleNamespace(id=user_id), created_at=NOW,
             response=AsyncMock(), followup=AsyncMock(), edit_original_response=AsyncMock(),
         )
+        interaction.followup.send.return_value = SimpleNamespace(id=99)
         await form.on_submit(interaction)
         return interaction
 
@@ -97,12 +92,32 @@ class LogGameFormTest(unittest.IsolatedAsyncioTestCase):
         second = await self.submit()
         second.followup.send.assert_not_called()
         self.assertIn("already logged", second.edit_original_response.call_args.kwargs["content"])
-        self.assertEqual(self.totals(), {ALICE: 3, BOB: 3})
+        self.assertEqual(self.totals(), {ALICE: 30, BOB: 30})
+
+    async def test_the_other_team_logging_it_too_changes_nothing(self):
+        await self.submit()
+        other_team = await self.submit(user_id=BOB)
+        self.assertIn("you got your points", other_team.edit_original_response.call_args.kwargs["content"])
+        self.old_post.edit.assert_not_called()
+        self.assertEqual(self.totals(), {ALICE: 30, BOB: 30})
+
+    async def test_someone_who_linked_late_joins_the_same_post(self):
+        await self.submit()
+        self.store.link_steam(GUILD, 30, 8)
+        late = await self.submit(user_id=30)
+        self.assertIn("you were added", late.edit_original_response.call_args.kwargs["content"])
+        late.followup.send.assert_not_called()
+        post = self.old_post.edit.call_args.kwargs["content"]
+        self.assertIn("<@30> Infernus", post)
+        self.assertIn("<@10> Infernus 5/2/7 `Logged by`", post)
+        self.assertEqual(self.totals(), {ALICE: 30, BOB: 30, 30: 30})
 
     async def test_street_brawl_pays_its_own_rate(self):
         self.api.match.return_value = make_match(8, game_mode=4)
-        await self.submit()
-        self.assertEqual(self.totals(), {ALICE: 1, BOB: 1})
+        # picking the wrong type gets corrected instead of paying extra
+        wrong_pick = await self.submit(game_type=NORMAL)
+        self.assertIn("really Street Brawl", wrong_pick.edit_original_response.call_args.kwargs["content"])
+        self.assertEqual(self.totals(), {ALICE: 10, BOB: 10})
 
     async def test_nobody_gets_paid_when_the_api_fails(self):
         self.api.hero_names.side_effect = ApiError
@@ -111,7 +126,7 @@ class LogGameFormTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.totals(), {})
         self.api.hero_names.side_effect = None
         await self.submit()
-        self.assertEqual(self.totals(), {ALICE: 3, BOB: 3})
+        self.assertEqual(self.totals(), {ALICE: 30, BOB: 30})
 
 
 if __name__ == "__main__":

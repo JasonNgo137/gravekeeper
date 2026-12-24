@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ member.name }}'s activity log{% endblock %}
+{% block content %}
+<nav>
+<a href="/">Leaderboard</a>
+<a href="/members/{{ member.id }}">{{ member.name }}</a>
+</nav>
+<h1>{{ member.name }}'s activity log</h1>
+<p>Total points: {{ points }}</p>
+
+<h2>Where the points came from</h2>
+<table>
+<thead>
+<tr><th>Source</th><th>Points</th><th>Log entries</th></tr>
+</thead>
+<tbody>
+{% for total in totals %}
+<tr><td><a href="?kind={{ total.kind|urlencode }}">{{ total.kind }}</a></td><td>{{ total.points }}</td><td>{{ total.entries }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+
+<h2>Activity log{% if kind %}: {{ kind }}{% endif %}</h2>
+{% if kind %}<p><a href="?">Show everything</a></p>{% endif %}
+<table>
+<thead>
+<tr><th>Time (Eastern)</th><th>Points</th><th>Reason</th><th>Event</th><th>Logged by</th><th>Counts</th></tr>
+</thead>
+<tbody>
+{% for entry in entries %}
+<tr>
+<td>{{ entry.time }}</td>
+<td>{{ entry.amount }}</td>
+<td>{{ entry.reason }}</td>
+<td>{{ entry.title or "" }}</td>
+<td>{{ entry.logged_by or "" }}{% if entry.logged_own %} (themselves){% endif %}</td>
+<td>{{ "yes" if entry.counts else "no, reset" }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p>Page {{ page }} of {{ pages }}</p>
+<nav>
+{% set filter = "&kind=" ~ kind|urlencode if kind else "" %}
+{% if page > 1 %}<a href="?page={{ page - 1 }}{{ filter }}">Newer</a>{% endif %}
+{% if page < pages %}<a href="?page={{ page + 1 }}{{ filter }}">Older</a>{% endif %}
+</nav>
+<form method="post" action="/logout"><button>Log out</button></form>
+{% endblock %}

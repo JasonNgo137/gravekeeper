@@ -2,14 +2,18 @@
 #
 # python3 -m unittest
 
+import sqlite3
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-from points import SHOW_TZ, GameRate, MessageRate, PointsStore, period_start
+from points import MAX_VOICE_PAYOUTS_A_DAY, SHOW_TZ, GameRate, MessageRate, PointsStore, period_start
 
 GUILD = 1
 ALICE = 10
 BOB = 20
+MOD = 99
 START = datetime(2026, 12, 23, 21, 0, tzinfo=timezone.utc)
 LONG_AGO = START - timedelta(days=365)
 
@@ -20,13 +24,13 @@ class PointsStoreTest(unittest.TestCase):
         self.addCleanup(self.store.close)
 
     def send(self, user_id, count, start=START, gap=60, guild_id=GUILD):
-        # fake a run of messages, returns how many points they earned
+        # fake a run of messages, returns how many times they got paid
         return sum(
             self.store.count_message(guild_id, user_id, start + timedelta(seconds=gap * i))
             for i in range(count)
         )
 
-    def test_default_is_15_messages_for_a_point(self):
+    def test_default_is_15_messages_to_get_paid(self):
         self.assertEqual(self.send(ALICE, 14), 0)
         self.assertEqual(self.send(ALICE, 1, START + timedelta(hours=3)), 1)
 
@@ -35,25 +39,25 @@ class PointsStoreTest(unittest.TestCase):
         self.assertEqual(self.send(ALICE, 60, gap=1), 0)
         self.assertEqual(self.send(ALICE, 1, START + timedelta(seconds=60)), 1)
 
-    def test_lowering_the_rate_pays_one_point_not_a_pile(self):
+    def test_lowering_the_rate_pays_once_not_a_pile(self):
         self.send(ALICE, 14)
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
         self.send(ALICE, 1, START + timedelta(hours=3))
-        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 1)])
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 10)])
 
     def test_leaderboard_order_ties_and_limit(self):
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
         self.send(BOB, 2)
         self.send(ALICE, 2)
         self.send(30, 3)
-        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(30, 3), (BOB, 2), (ALICE, 2)])
-        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO, limit=1), [(30, 3)])
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(30, 30), (BOB, 20), (ALICE, 20)])
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO, limit=1), [(30, 30)])
 
     def test_leaderboard_skips_points_from_before_the_period(self):
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
         self.send(ALICE, 1, START - timedelta(days=7))
         self.send(BOB, 1)
-        self.assertEqual(self.store.leaderboard(GUILD, period_start("week", START)), [(BOB, 1)])
+        self.assertEqual(self.store.leaderboard(GUILD, period_start("week", START)), [(BOB, 10)])
 
     def test_servers_dont_share_points_or_rates(self):
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
@@ -62,10 +66,19 @@ class PointsStoreTest(unittest.TestCase):
         self.assertEqual(self.store.leaderboard(2, LONG_AGO), [])
 
     def test_a_match_only_pays_once_per_server(self):
-        self.assertTrue(self.store.log_game(GUILD, 555, ALICE, [ALICE, BOB], 3, START))
-        self.assertFalse(self.store.log_game(GUILD, 555, BOB, [ALICE, BOB], 3, START))
-        self.assertTrue(self.store.log_game(2, 555, ALICE, [ALICE], 3, START))
+        both = {111: ALICE, 222: BOB}
+        self.assertEqual(self.store.log_game(GUILD, 555, ALICE, both, 3, START), [ALICE, BOB])
+        self.assertEqual(self.store.log_game(GUILD, 555, BOB, both, 3, START), [])
+        self.assertEqual(self.store.log_game(2, 555, ALICE, {111: ALICE}, 3, START), [ALICE])
         self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 3), (BOB, 3)])
+
+    def test_late_players_get_the_same_points_once(self):
+        self.store.log_game(GUILD, 555, ALICE, {111: ALICE}, 3, START)
+        self.assertEqual(self.store.log_game(GUILD, 555, BOB, {111: ALICE, 222: BOB}, 99, START), [BOB])
+        # swapping steam accounts after getting paid doesn't pay again
+        self.assertEqual(self.store.log_game(GUILD, 555, BOB, {111: BOB, 222: 30, 333: ALICE}, 3, START), [])
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 3), (BOB, 3)])
+        self.assertEqual(self.store.game(GUILD, 555).logged_by, ALICE)
 
     def test_steam_links_are_one_to_one_until_unlinked(self):
         self.assertTrue(self.store.link_steam(GUILD, ALICE, 111))
@@ -77,9 +90,114 @@ class PointsStoreTest(unittest.TestCase):
         self.assertTrue(self.store.link_steam(GUILD, BOB, 111))
 
     def test_game_rate_defaults_and_changes(self):
-        self.assertEqual(self.store.game_rate(GUILD), (3, 1))
+        self.assertEqual(self.store.game_rate(GUILD), (30, 10))
         self.store.set_game_rate(GUILD, GameRate(5, 2))
         self.assertEqual(self.store.game_rate(GUILD), (5, 2))
+
+    def test_inviter_is_paid_once_when_the_friend_gets_active(self):
+        self.store.set_message_rate(GUILD, MessageRate(2, 0))
+        self.assertTrue(self.store.add_invite(GUILD, BOB, ALICE))
+        self.assertFalse(self.store.add_invite(GUILD, BOB, 30))
+        self.send(BOB, 1)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [])
+        self.send(BOB, 3)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 30), (BOB, 20)])
+
+    def test_a_logged_game_pays_the_inviter_too(self):
+        self.store.set_invite_points(GUILD, 5)
+        self.store.add_invite(GUILD, BOB, ALICE)
+        self.store.log_game(GUILD, 555, BOB, {222: BOB}, 3, START)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 5), (BOB, 3)])
+
+    def test_invite_points_dont_pay_the_inviters_inviter(self):
+        self.store.set_message_rate(GUILD, MessageRate(1, 0))
+        self.store.add_invite(GUILD, ALICE, 30)
+        self.store.add_invite(GUILD, BOB, ALICE)
+        self.send(BOB, 1)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 30), (BOB, 10)])
+
+    def test_rejoining_doesnt_make_an_old_member_new(self):
+        self.store.set_message_rate(GUILD, MessageRate(1, 0))
+        self.send(ALICE, 1)
+        self.assertTrue(self.store.was_active_before(GUILD, ALICE, START + timedelta(days=1)))
+        self.assertFalse(self.store.was_active_before(GUILD, ALICE, START - timedelta(days=1)))
+
+    def test_mods_can_add_and_take_away_points(self):
+        self.store.add_invite(GUILD, BOB, ALICE)
+        self.store.adjust(GUILD, BOB, 5, MOD, "bot was down", START)
+        self.store.adjust(GUILD, BOB, -2, MOD, "gave too many", START)
+        # a fix isn't activity, so it doesn't pay the inviter
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(BOB, 3)])
+        self.store.adjust(GUILD, BOB, -3, MOD, "test points", START)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [])
+
+    def test_reset_clears_one_member_and_new_points_still_count(self):
+        self.store.adjust(GUILD, ALICE, 50, MOD, "old", START - timedelta(days=30))
+        self.store.adjust(GUILD, BOB, 4, MOD, "test", START)
+        self.store.adjust(2, ALICE, 7, MOD, "other server", START)
+        self.store.reset(GUILD, [ALICE], MOD, "cheating", START)
+        self.assertEqual(self.store.total(GUILD, ALICE), 0)
+        self.store.adjust(GUILD, ALICE, 1, MOD, "fresh start", START)
+        self.assertEqual(self.store.leaderboard(GUILD, period_start("week", START)), [(BOB, 4), (ALICE, 1)])
+        self.assertEqual(self.store.total(2, ALICE), 7)
+
+    def test_reset_everyone(self):
+        self.store.adjust(GUILD, ALICE, 5, MOD, "test", START)
+        self.store.adjust(GUILD, BOB, 5, MOD, "test", START)
+        self.store.reset(GUILD, self.store.members_with_points(GUILD), MOD, "launch day", START)
+        self.assertEqual(self.store.members_with_points(GUILD), [])
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [])
+
+    def test_set_total_makes_every_total_agree(self):
+        self.store.adjust(GUILD, ALICE, 50, MOD, "old", START - timedelta(days=30))
+        self.store.set_total(GUILD, ALICE, 20, MOD, "fix", START)
+        self.assertEqual(self.store.total(GUILD, ALICE), 20)
+        self.assertEqual(self.store.leaderboard(GUILD, period_start("week", START)), [(ALICE, 20)])
+        self.store.set_total(GUILD, ALICE, 0, MOD, "fix", START)
+        self.assertEqual(self.store.total(GUILD, ALICE), 0)
+
+    def test_voice_pays_until_the_daily_limit(self):
+        for _ in range(MAX_VOICE_PAYOUTS_A_DAY):
+            self.assertTrue(self.store.pay_voice(GUILD, ALICE, START))
+        self.assertFalse(self.store.pay_voice(GUILD, ALICE, START))
+        self.assertTrue(self.store.pay_voice(GUILD, BOB, START))
+        self.assertTrue(self.store.pay_voice(GUILD, ALICE, START + timedelta(days=1)))
+        self.assertEqual(self.store.total(GUILD, ALICE), 5 * MAX_VOICE_PAYOUTS_A_DAY + 5)
+
+    def test_voice_can_be_turned_off(self):
+        self.store.set_voice_points(GUILD, 0)
+        self.assertFalse(self.store.pay_voice(GUILD, ALICE, START))
+        self.assertEqual(self.store.members_with_points(GUILD), [])
+
+
+class BiggerPointsTest(unittest.TestCase):
+    def test_old_points_and_rates_grow_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "old.db")
+            # just the parts of an old database that matter here
+            old = sqlite3.connect(path)
+            old.executescript(f"""
+                CREATE TABLE ledger (id INTEGER PRIMARY KEY, guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+                    amount INTEGER NOT NULL, reason TEXT NOT NULL, created_at REAL NOT NULL);
+                INSERT INTO ledger VALUES (1, {GUILD}, {ALICE}, 3, 'game 555', 0), (2, {GUILD}, {ALICE}, -1, 'fix', 0);
+                CREATE TABLE message_rates (guild_id INTEGER PRIMARY KEY, messages_per_point INTEGER NOT NULL,
+                    cooldown_seconds INTEGER NOT NULL);
+                INSERT INTO message_rates VALUES ({GUILD}, 20, 30);
+                CREATE TABLE game_rates (guild_id INTEGER PRIMARY KEY, normal INTEGER NOT NULL,
+                    street_brawl INTEGER NOT NULL);
+                INSERT INTO game_rates VALUES ({GUILD}, 4, 2);
+                CREATE TABLE community_events (id INTEGER PRIMARY KEY, points INTEGER NOT NULL);
+                INSERT INTO community_events VALUES (1, 3);
+            """)
+            old.close()
+            # opening it a second time is like restarting the bot
+            for _ in range(2):
+                store = PointsStore(path)
+                self.assertEqual(store.total(GUILD, ALICE), 20)
+                self.assertEqual(store.message_rate(GUILD), (20, 30))
+                self.assertEqual(store.game_rate(GUILD), (40, 20))
+                self.assertEqual(store.db.execute("SELECT points FROM community_events").fetchone(), (30,))
+                store.close()
 
 
 class PeriodStartTest(unittest.TestCase):
