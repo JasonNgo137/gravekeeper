@@ -23,6 +23,10 @@ class Player(NamedTuple):
     kills: int
     deaths: int
     assists: int
+    # to other players, not creeps
+    damage: int
+    # stopped fighting well before the end. reconnecting and playing on is fine
+    left_early: bool
 
 
 class Match(NamedTuple):
@@ -35,6 +39,29 @@ class Match(NamedTuple):
     players: Tuple[Player, ...]
 
 
+def left_early(data, duration_s):
+    # the api only says if someone abandoned, not if they came back. so check if they fought in the last fifth
+    if not data["abandon_match_time_s"]:
+        return False
+    # stats are running totals, saved every few minutes
+    stats = data["stats"]
+    before = [snapshot for snapshot in stats if snapshot["time_stamp_s"] < duration_s * 0.8]
+    return stats[-1]["player_damage"] == (before[-1]["player_damage"] if before else 0)
+
+
+def parse_player(data, duration_s):
+    return Player(
+        account_id=data["account_id"],
+        team=data["team"],
+        hero_id=data["hero_id"],
+        kills=data["kills"],
+        deaths=data["deaths"],
+        assists=data["assists"],
+        damage=data["stats"][-1]["player_damage"],
+        left_early=left_early(data, duration_s),
+    )
+
+
 def parse_match(data):
     try:
         info = data["match_info"]
@@ -45,9 +72,9 @@ def parse_match(data):
             started_at=datetime.fromtimestamp(info["start_time"], timezone.utc),
             duration_s=info["duration_s"],
             winning_team=info["winning_team"],
-            players=tuple(Player(*(p[field] for field in Player._fields)) for p in info["players"]),
+            players=tuple(parse_player(player, info["duration_s"]) for player in info["players"]),
         )
-    except (KeyError, TypeError) as error:
+    except (KeyError, IndexError, TypeError) as error:
         raise ApiError("match data is missing something") from error
 
 
@@ -76,20 +103,6 @@ class DeadlockApi:
     async def match(self, match_id):
         data = await self._get(f"/v1/matches/{match_id}/metadata")
         return parse_match(data) if data else None
-
-    async def recent_matches(self, account_ids, since):
-        # ids of every game these accounts played since then, oldest first.
-        # one request covers 100 people, so checking a whole server is cheap
-        found = set()
-        for start in range(0, len(account_ids), 100):
-            matches = await self._get(
-                "/v1/matches/metadata",
-                account_ids=",".join(map(str, account_ids[start:start + 100])),
-                min_unix_timestamp=int(since.timestamp()),
-                match_mode="ranked,unranked,private_lobby",
-            )
-            found.update(match["match_id"] for match in matches or [])
-        return sorted(found)
 
     async def hero_names(self):
         # heroes barely ever change, so asking once per run is plenty

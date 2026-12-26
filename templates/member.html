@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ member.name }}{% endblock %}
 {% block content %}
-<nav><a href="/">Leaderboard</a></nav>
+<article>
+<header>
+<hgroup>
 <h1>{{ member.name }}</h1>
-{% if progress.rank %}<p>Rank: {{ progress.rank.name }}</p>{% endif %}
-<p>Total points: {{ points }}</p>
-{% if progress.next_rank %}
-<progress max="100" value="{{ progress.percent }}">{{ progress.percent }}%</progress>
-<p>{{ progress.points_left }} points to {{ progress.next_rank.name }}</p>
-{% endif %}
-<p><a href="/members/{{ member.id }}/log">Activity log (staff only)</a></p>
+{% if rank %}<p>Rank: {{ rank.name }}</p>{% endif %}
+</hgroup>
+</header>
+<p>XP this week: <strong>{{ "{:,}".format(week) }}</strong></p>
+<p>XP this month: <strong>{{ "{:,}".format(month) }}</strong></p>
+<footer><a href="/members/{{ member.id }}/log">Activity log (staff only)</a></footer>
+</article>
 {% endblock %}

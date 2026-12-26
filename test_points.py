@@ -8,7 +8,10 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from points import MAX_VOICE_PAYOUTS_A_DAY, SHOW_TZ, GameRate, MessageRate, PointsStore, period_start
+from points import (
+    FIRST_MESSAGES, MAX_VOICE_PAYOUTS_A_DAY, POINTS, SHOW_TZ, XP, GameRate, MessageRate, PointsStore, WorkRate,
+    period_start,
+)
 
 GUILD = 1
 ALICE = 10
@@ -30,20 +33,43 @@ class PointsStoreTest(unittest.TestCase):
             for i in range(count)
         )
 
+    def get_past_the_first_ones(self, user_id):
+        # new members get paid sooner once, so most tests want that out of the way
+        self.assertEqual(self.send(user_id, FIRST_MESSAGES, LONG_AGO), 1)
+
+    def test_first_messages_pay_sooner_but_only_once(self):
+        # typed fast, so the cooldown can't be in the way
+        self.assertEqual(self.send(ALICE, 2, gap=1), 0)
+        self.assertEqual(self.send(ALICE, 1, START + timedelta(seconds=2)), 1)
+        self.assertEqual(self.send(ALICE, 14, START + timedelta(hours=1)), 0)
+        self.store.reset(GUILD, [ALICE], MOD, "test", START)
+        self.assertEqual(self.send(ALICE, 3, START + timedelta(hours=3), gap=1), 1)
+        self.assertEqual(self.send(ALICE, 3, START + timedelta(hours=4), gap=1), 0)
+
+    def test_first_messages_dont_pay_the_inviter(self):
+        self.store.add_invite(GUILD, BOB, ALICE)
+        self.get_past_the_first_ones(BOB)
+        self.assertEqual(self.store.total(GUILD, ALICE), 0)
+        self.send(BOB, 15)
+        self.assertEqual(self.store.total(GUILD, ALICE), 30)
+
     def test_default_is_15_messages_to_get_paid(self):
+        self.get_past_the_first_ones(ALICE)
         self.assertEqual(self.send(ALICE, 14), 0)
         self.assertEqual(self.send(ALICE, 1, START + timedelta(hours=3)), 1)
 
     def test_spam_inside_the_cooldown_doesnt_count(self):
+        self.get_past_the_first_ones(ALICE)
         self.store.set_message_rate(GUILD, MessageRate(2, 60))
         self.assertEqual(self.send(ALICE, 60, gap=1), 0)
         self.assertEqual(self.send(ALICE, 1, START + timedelta(seconds=60)), 1)
 
     def test_lowering_the_rate_pays_once_not_a_pile(self):
+        self.get_past_the_first_ones(ALICE)
         self.send(ALICE, 14)
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
         self.send(ALICE, 1, START + timedelta(hours=3))
-        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 10)])
+        self.assertEqual(self.store.leaderboard(GUILD, START), [(ALICE, 10)])
 
     def test_leaderboard_order_ties_and_limit(self):
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
@@ -111,10 +137,11 @@ class PointsStoreTest(unittest.TestCase):
 
     def test_invite_points_dont_pay_the_inviters_inviter(self):
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
+        self.send(BOB, 1, LONG_AGO)
         self.store.add_invite(GUILD, ALICE, 30)
         self.store.add_invite(GUILD, BOB, ALICE)
         self.send(BOB, 1)
-        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 30), (BOB, 10)])
+        self.assertEqual(self.store.leaderboard(GUILD, START), [(ALICE, 30), (BOB, 10)])
 
     def test_rejoining_doesnt_make_an_old_member_new(self):
         self.store.set_message_rate(GUILD, MessageRate(1, 0))
@@ -124,36 +151,70 @@ class PointsStoreTest(unittest.TestCase):
 
     def test_mods_can_add_and_take_away_points(self):
         self.store.add_invite(GUILD, BOB, ALICE)
-        self.store.adjust(GUILD, BOB, 5, MOD, "bot was down", START)
-        self.store.adjust(GUILD, BOB, -2, MOD, "gave too many", START)
+        self.store.adjust(XP, GUILD, BOB, 5, MOD, "bot was down", START)
+        self.store.adjust(XP, GUILD, BOB, -2, MOD, "gave too many", START)
         # a fix isn't activity, so it doesn't pay the inviter
         self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(BOB, 3)])
-        self.store.adjust(GUILD, BOB, -3, MOD, "test points", START)
+        self.store.adjust(XP, GUILD, BOB, -3, MOD, "test points", START)
         self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [])
 
     def test_reset_clears_one_member_and_new_points_still_count(self):
-        self.store.adjust(GUILD, ALICE, 50, MOD, "old", START - timedelta(days=30))
-        self.store.adjust(GUILD, BOB, 4, MOD, "test", START)
-        self.store.adjust(2, ALICE, 7, MOD, "other server", START)
+        self.store.adjust(XP, GUILD, ALICE, 50, MOD, "old", START - timedelta(days=30))
+        self.store.adjust(XP, GUILD, BOB, 4, MOD, "test", START)
+        self.store.adjust(XP, 2, ALICE, 7, MOD, "other server", START)
         self.store.reset(GUILD, [ALICE], MOD, "cheating", START)
         self.assertEqual(self.store.total(GUILD, ALICE), 0)
-        self.store.adjust(GUILD, ALICE, 1, MOD, "fresh start", START)
+        self.store.adjust(XP, GUILD, ALICE, 1, MOD, "fresh start", START)
         self.assertEqual(self.store.leaderboard(GUILD, period_start("week", START)), [(BOB, 4), (ALICE, 1)])
         self.assertEqual(self.store.total(2, ALICE), 7)
 
     def test_reset_everyone(self):
-        self.store.adjust(GUILD, ALICE, 5, MOD, "test", START)
-        self.store.adjust(GUILD, BOB, 5, MOD, "test", START)
+        self.store.adjust(XP, GUILD, ALICE, 5, MOD, "test", START)
+        self.store.adjust(XP, GUILD, BOB, 5, MOD, "test", START)
         self.store.reset(GUILD, self.store.members_with_points(GUILD), MOD, "launch day", START)
         self.assertEqual(self.store.members_with_points(GUILD), [])
         self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [])
 
-    def test_set_total_makes_every_total_agree(self):
-        self.store.adjust(GUILD, ALICE, 50, MOD, "old", START - timedelta(days=30))
-        self.store.set_total(GUILD, ALICE, 20, MOD, "fix", START)
-        self.assertEqual(self.store.total(GUILD, ALICE), 20)
-        self.assertEqual(self.store.leaderboard(GUILD, period_start("week", START)), [(ALICE, 20)])
-        self.store.set_total(GUILD, ALICE, 0, MOD, "fix", START)
+    def test_xp_and_points_are_changed_separately(self):
+        self.store.work(GUILD, ALICE, START)
+        self.store.adjust(XP, GUILD, ALICE, 100, MOD, "promotion", START)
+        self.store.adjust(POINTS, GUILD, ALICE, 7, MOD, "gift", START)
+        self.assertEqual(self.store.total(GUILD, ALICE), 102)
+        self.assertEqual(self.store.balance(GUILD, ALICE), 9)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 102)])
+
+    def test_undo_takes_a_change_off_the_day_it_was_made(self):
+        last_week = START - timedelta(days=7)
+        self.store.adjust(XP, GUILD, ALICE, 500, MOD, "too many", last_week)
+        self.store.work(GUILD, ALICE, START)
+        self.assertEqual(self.store.undo_adjust(XP, GUILD, ALICE, MOD).amount, 500)
+        self.assertEqual(self.store.total(GUILD, ALICE), 2)
+        self.assertEqual(self.store.leaderboard(GUILD, period_start("week", START)), [(ALICE, 2)])
+        # the mistake and the undo both stay on record
+        self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM ledger").fetchone()[0], 3)
+
+    def test_undo_goes_back_one_change_at_a_time(self):
+        self.store.adjust(POINTS, GUILD, ALICE, 10, MOD, "first", START)
+        self.store.adjust(POINTS, GUILD, ALICE, -4, MOD, "second", START)
+        self.store.adjust(XP, GUILD, ALICE, 50, MOD, "not points", START)
+        balances = []
+        while self.store.undo_adjust(POINTS, GUILD, ALICE, MOD):
+            balances.append(self.store.balance(GUILD, ALICE))
+        self.assertEqual(balances, [10, 0])
+        self.assertEqual(self.store.total(GUILD, ALICE), 50)
+
+    def test_undo_skips_what_a_reset_already_wiped(self):
+        self.store.adjust(XP, GUILD, ALICE, 10, MOD, "old", START)
+        self.store.reset(GUILD, [ALICE], MOD, "new season", START)
+        self.assertIsNone(self.store.undo_adjust(XP, GUILD, ALICE, MOD))
+
+    def test_undoing_points_they_already_spent(self):
+        self.store.adjust(POINTS, GUILD, ALICE, 100, MOD, "oops", START)
+        with self.store.db:
+            self.store.spend(GUILD, ALICE, 60, "shop 1", START.timestamp())
+        self.store.undo_adjust(POINTS, GUILD, ALICE, MOD)
+        self.assertEqual(self.store.balance(GUILD, ALICE), -60)
+        self.assertEqual(self.store.spent(GUILD, ALICE), 60)
         self.assertEqual(self.store.total(GUILD, ALICE), 0)
 
     def test_voice_pays_until_the_daily_limit(self):
@@ -168,6 +229,41 @@ class PointsStoreTest(unittest.TestCase):
         self.store.set_voice_points(GUILD, 0)
         self.assertFalse(self.store.pay_voice(GUILD, ALICE, START))
         self.assertEqual(self.store.members_with_points(GUILD), [])
+
+    def test_work_has_a_wait_and_a_daily_limit(self):
+        midnight = period_start("day", START)
+        for turn in range(5):
+            amount, ready_at = self.store.work(GUILD, ALICE, midnight + timedelta(hours=2 * turn))
+            self.assertEqual(amount, 2)
+        # that's 10, so the next one is tomorrow
+        self.assertEqual(ready_at, midnight + timedelta(days=1))
+        self.assertEqual(self.store.work(GUILD, ALICE, midnight + timedelta(hours=12)), (0, ready_at))
+        self.assertEqual(self.store.work(GUILD, ALICE, ready_at)[0], 2)
+        self.assertEqual(self.store.work(GUILD, ALICE, ready_at + timedelta(hours=1)),
+                         (0, ready_at + timedelta(hours=2)))
+
+    def test_work_never_goes_over_the_limit(self):
+        self.store.set_work_rate(GUILD, WorkRate(4, 1, 6))
+        amounts = [self.store.work(GUILD, ALICE, START + timedelta(hours=turn))[0] for turn in range(3)]
+        self.assertEqual(amounts, [4, 2, 0])
+
+    def test_work_doesnt_pay_the_inviter(self):
+        self.store.add_invite(GUILD, BOB, ALICE)
+        self.store.work(GUILD, BOB, START)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(BOB, 2)])
+
+    def test_spending_leaves_the_leaderboard_alone(self):
+        with self.store.db:
+            self.store.earn(GUILD, ALICE, 50, "event 1", START.timestamp())
+            self.assertIsNone(self.store.spend(GUILD, ALICE, 51, "shop 1", START.timestamp()))
+            bought = self.store.spend(GUILD, ALICE, 30, "shop 1", START.timestamp())
+        self.assertEqual(self.store.balance(GUILD, ALICE), 20)
+        self.assertEqual(self.store.total(GUILD, ALICE), 50)
+        self.assertEqual(self.store.leaderboard(GUILD, LONG_AGO), [(ALICE, 50)])
+        with self.store.db:
+            self.store.take_back(bought, "shop 1 refunded")
+        self.assertEqual(self.store.balance(GUILD, ALICE), 50)
+        self.assertEqual(self.store.total(GUILD, ALICE), 50)
 
 
 class BiggerPointsTest(unittest.TestCase):

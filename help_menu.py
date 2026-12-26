@@ -9,18 +9,24 @@ MENU_TIMEOUT = 600  # seconds without a click. discord stops letting us edit the
 
 # which button each command sits under. anything not listed goes under Other
 TOPICS = {
-    "Points": ("leaderboard", "invitedby", "points"),
-    "Games": ("linksteam", "loggame", "gamepanel", "autolog", "unlinksteam"),
-    "Events": ("logevent", "editevent", "deleteevent", "eventpanel"),
-    "Point settings": ("messagerate", "voicerate", "gamerate", "eventrate", "inviterate"),
+    "XP and points": ("profile", "leaderboard", "work", "invitedby", "xp", "points", "reset", "staffboard"),
+    "Games": ("linksteam", "loggame", "gamepanel", "unlinksteam"),
+    "Events": ("logevent", "editevent", "deleteevent", "eventpanel", "eventchannel"),
+    "Community goal": ("goal",),
+    "Shop": ("shop", "shopitems"),
+    "Point settings": (
+        "messagerate", "voicerate", "workrate", "gamerate", "gamesfrom", "eventrate", "inviterate", "rankchannel"
+    ),
 }
 OTHER = "Other"
 
 # the stripe down the side of each topic's card
 COLORS = {
-    "Points": discord.Color.gold(),
+    "XP and points": discord.Color.gold(),
     "Games": discord.Color.green(),
     "Events": discord.Color.purple(),
+    "Community goal": discord.Color.orange(),
+    "Shop": discord.Color.teal(),
     "Point settings": discord.Color.blue(),
     OTHER: discord.Color.light_grey(),
 }

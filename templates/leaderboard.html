@@ -1,51 +1,62 @@
 {% extends "base.html" %}
 {% block title %}Leaderboard{% endblock %}
 {% block content %}
-<h1>Gravekeeper</h1>
-<section id="stats">
-<dl>
-<dt>Active members</dt><dd>{{ "{:,}".format(stats.members) }}</dd>
-<dt>Points earned</dt><dd>{{ "{:,}".format(stats.points) }}</dd>
-<dt>Games logged</dt><dd>{{ "{:,}".format(stats.games) }}</dd>
-<dt>Events logged</dt><dd>{{ "{:,}".format(stats.events) }}</dd>
-</dl>
+<section id="stats" class="grid">
+{% for label, number in [
+("Active members", stats.members),
+("XP earned", stats.points),
+("Games logged", stats.games),
+("Events logged", stats.events),
+] %}
+<article>
+<hgroup>
+<h2>{{ "{:,}".format(number) }}</h2>
+<p>{{ label }}</p>
+</hgroup>
+</article>
+{% endfor %}
 </section>
 
 <section id="leaderboard">
-<h2>Top members this {{ period }}</h2>
-<nav>
-<a href="/?period=week">This week</a>
-<a href="/?period=month">This month</a>
-</nav>
+<h1>Top members this {{ period }}</h1>
+<div role="group">
+<a role="button" href="/?period=week"{% if period == "week" %} aria-current="true"{% else %} class="outline"{% endif %}>This week</a>
+<a role="button" href="/?period=month"{% if period == "month" %} aria-current="true"{% else %} class="outline"{% endif %}>This month</a>
+</div>
 {% if members %}
-<table>
+<div class="overflow-auto">
+<table class="striped">
 <thead>
-<tr><th>Place</th><th>Member</th>{% if ranks %}<th>Rank</th>{% endif %}<th>Points</th></tr>
+<tr><th>Place</th><th>Member</th>{% if ranks %}<th>Rank</th>{% endif %}<th>XP</th></tr>
 </thead>
 <tbody>
 {% for member in members %}
-<tr><td>{{ loop.index }}</td><td><a href="/members/{{ member.id }}">{{ member.name }}</a></td>{% if ranks %}<td>{{ member.rank.name if member.rank }}</td>{% endif %}<td>{{ member.points }}</td></tr>
+<tr><td>{{ loop.index }}</td><td><a href="/members/{{ member.id }}">{{ member.name }}</a></td>{% if ranks %}<td>{{ member.rank.name if member.rank }}</td>{% endif %}<td>{{ "{:,}".format(member.xp) }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
+</div>
 {% else %}
-<p>No points earned this {{ period }} yet.</p>
+<p>No XP earned this {{ period }} yet.</p>
 {% endif %}
 </section>
 
 {% if ranks %}
 <section id="ranks">
 <h2>Ranks</h2>
-<table>
+<details>
+<summary>See every rank</summary>
+<table class="striped">
 <thead>
-<tr><th>Rank</th><th>Total points</th></tr>
+<tr><th>Rank</th><th>Total XP</th></tr>
 </thead>
 <tbody>
 {% for rank in ranks|reverse %}
-<tr><td>{{ rank.name }}</td><td>{{ rank.points }}</td></tr>
+<tr><td>{{ rank.name }}</td><td>{{ "{:,}".format(rank.points) }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
+</details>
 </section>
 {% endif %}
 {% endblock %}

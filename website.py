@@ -17,7 +17,6 @@ from aiohttp import web
 
 from activity import KINDS, PAGE_SIZE, ActivityLog
 from discord_login import DiscordLogin, LoginRefused
-from game_log import AUTO
 from points import SHOW_TZ, period_start
 from ranks import load_ranks, progress
 
@@ -29,7 +28,7 @@ LOGIN_SECONDS = 10 * 60
 SESSION_SECONDS = 12 * 60 * 60
 NAME_SECONDS = 60 * 60
 
-# discord ids inside a ledger reason, like "invited 272169931703844868"
+# discord ids inside a ledger reason, like "invited 123456789012345678"
 DISCORD_ID = re.compile(r"\b\d{17,19}\b")
 # sqlite can't hold anything bigger
 BIGGEST_ID = 2**63 - 1
@@ -84,7 +83,7 @@ class Website:
         members = [{
             "id": user_id,
             "name": names[user_id],
-            "points": total,
+            "xp": total,
             "rank": progress(ranks, self.bot.points.total(self.guild_id, user_id)).rank,
         } for user_id, total in rows]
         return self.render(
@@ -93,14 +92,19 @@ class Website:
         )
 
     async def member_page(self, request):
-        # everyone can see this one, so it only has the score and rank
+        # everyone can see this one. their all-time total is only for them and staff, so it stays off
         user_id = int(request.match_info["user_id"])
         total = self.bot.points.total(self.guild_id, user_id) if user_id <= BIGGEST_ID else 0
         if total <= 0:
-            return self.message("No points for this member yet.", status=404)
+            return self.message("No XP for this member yet.", status=404)
+        now = discord.utils.utcnow()
+        week, month = (
+            sum(source.points for source in self.activity.earned(self.guild_id, user_id, start.timestamp()))
+            for start in (period_start("week", now), period_start("month", now))
+        )
         return self.render(
-            "member.html", member={"id": user_id, "name": await self.name_of(user_id)}, points=total,
-            progress=progress(load_ranks(), total),
+            "member.html", member={"id": user_id, "name": await self.name_of(user_id)}, week=week, month=month,
+            rank=progress(load_ranks(), total).rank,
         )
 
     async def log_page(self, request):
@@ -130,13 +134,14 @@ class Website:
         names = await self.names_of(mentioned)
         return self.render(
             "log.html", member={"id": user_id, "name": names[user_id]}, totals=totals, kind=kind,
-            points=self.bot.points.total(self.guild_id, user_id), page=page, pages=pages,
+            xp=self.bot.points.total(self.guild_id, user_id), points=self.bot.points.balance(self.guild_id, user_id),
+            page=page, pages=pages,
             entries=[{
                 "time": datetime.fromtimestamp(entry.created_at, SHOW_TZ).strftime("%a %b %d %Y, %I:%M:%S %p"),
                 "amount": "" if entry.amount is None else f"{entry.amount:+d}",
                 "reason": DISCORD_ID.sub(lambda found: names[int(found[0])], entry.reason),
                 "title": entry.title,
-                "logged_by": "the bot" if entry.logged_by == AUTO else names.get(entry.logged_by),
+                "logged_by": names.get(entry.logged_by),
                 "logged_own": entry.logged_by == user_id,
                 "counts": entry.counts,
             } for entry in entries],

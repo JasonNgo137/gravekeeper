@@ -14,11 +14,17 @@ STREET_BRAWL = 4
 GAME_TYPES = {NORMAL: "Normal/Ranked", STREET_BRAWL: "Street Brawl"}
 FULL_LOBBY = {NORMAL: 12, STREET_BRAWL: 8}
 
-# unranked, private lobby, ranked, new player placement. leaves out bot games, tutorials and test modes
-REAL_MATCH_MODES = {1, 2, 4, 8}
+# unranked, ranked, new player placement. leaves out bot games, tutorials and test modes
+MATCHMADE = {1, 4, 8}
+# custom lobbies are easy to farm with friends or spare accounts, so mods log those as events instead
+CUSTOM_LOBBY = 2
 
-# goes in logged_by when the bot found the game itself
-AUTO = 0
+# the shortest a game can be, in minutes. only about 1 in 1,000 real ones end sooner
+MIN_MINUTES = {NORMAL: 10, STREET_BRAWL: 5}
+
+# less damage to players than this per minute means someone just stood there.
+# a bad game is fine, even people who go 0 and 10 almost always do more
+IDLE_DAMAGE = 50
 
 # stops someone from linking steam and cashing in years of old games
 MAX_AGE = timedelta(days=7)
@@ -36,16 +42,30 @@ def parse_match_id(text):
     return int(text) if re.fullmatch(r"[0-9]{1,18}", text) else None
 
 
-def problem_with(match, account_id, now):
+def is_idle(match, player):
+    return player.damage * 60 < IDLE_DAMAGE * match.duration_s
+
+
+def problem_with(match, account_id, now, earliest=None):
     # the reason this game can't earn points, or None if it's all good
-    if match.game_mode not in GAME_TYPES or match.match_mode not in REAL_MATCH_MODES:
+    if match.match_mode == CUSTOM_LOBBY:
+        return "Custom lobby games don't count here. If it was part of an event, a mod can log it with /logevent."
+    if match.game_mode not in GAME_TYPES or match.match_mode not in MATCHMADE:
         return "Only normal games and Street Brawl count, and not against bots."
-    if account_id not in {player.account_id for player in match.players}:
+    player = next((player for player in match.players if player.account_id == account_id), None)
+    if player is None:
         return "Your linked Steam account wasn't in that match."
+    # bots have 0 for an account
     if sum(player.account_id > 0 for player in match.players) < FULL_LOBBY[match.game_mode]:
         return "That match didn't have a full lobby, so it doesn't count."
     if now - match.started_at > MAX_AGE:
         return f"That match is too old. Games have to be logged within {MAX_AGE.days} days."
+    if earliest and match.started_at < earliest:
+        return f"Only games that started after {discord.utils.format_dt(earliest)} count here."
+    if match.duration_s < MIN_MINUTES[match.game_mode] * 60:
+        return f"That match was too short. It has to last at least {MIN_MINUTES[match.game_mode]} minutes."
+    if player.left_early or is_idle(match, player):
+        return "You left that match early or barely fought anyone, so it doesn't count for you."
     return None
 
 
@@ -68,22 +88,9 @@ def summary(match, heroes, members, logger_id, points, notes=""):
                 line += " `Logged by`"
             lines.append(f"- {line}")
     lines.append(f"\n**Winner: Team {match.winning_team + 1}**")
-    lines.append(f"{points} {'point' if points == 1 else 'points'} each for {len(members)} linked "
+    lines.append(f"{points} XP and points each for {len(members)} linked "
                  f"{'player' if len(members) == 1 else 'players'}")
     lines.append(f"-# {GAME_TYPES[match.game_mode]} • {match.duration_s // 60} min • `{match.match_id}`")
-    return "\n".join(lines)
-
-
-def short_summary(match, heroes, members, points):
-    # for games the bot finds by itself. just our people, so a busy channel doesn't turn into a wall
-    lines = [f"**Deadlock game** • {GAME_TYPES[match.game_mode]} • {match.duration_s // 60} min • `{match.match_id}`"]
-    for player in match.players:
-        if player.account_id in members:
-            hero = heroes.get(player.hero_id, f"Hero {player.hero_id}")
-            result = "won" if player.team == match.winning_team else "lost"
-            lines.append(f"- <@{members[player.account_id]}> {result} as {hero} "
-                         f"{player.kills}/{player.deaths}/{player.assists}")
-    lines.append(f"-# {points} {'point' if points == 1 else 'points'} each")
     return "\n".join(lines)
 
 
@@ -95,14 +102,14 @@ async def record_game(client, guild_id, match, logged_by, now, notes=""):
     rate = points.game_rate(guild_id)
     paid = points.log_game(
         guild_id, match.match_id, logged_by,
-        points.linked_members(guild_id, [player.account_id for player in match.players]),
+        points.linked_members(guild_id, [
+            player.account_id for player in match.players if not player.left_early and not is_idle(match, player)
+        ]),
         rate.street_brawl if match.game_mode == STREET_BRAWL else rate.normal,
         now, notes,
     )
     game = points.game(guild_id, match.match_id)
     members = points.game_members(guild_id, match.match_id)
-    if game.logged_by == AUTO:
-        return paid, short_summary(match, heroes, members, game.points)
     return paid, summary(match, heroes, members, game.logged_by, game.points, game.notes)
 
 
@@ -155,7 +162,7 @@ class LogGameForm(discord.ui.Modal, title="Log a game"):
         match = await api.match(match_id)
         if match is None:
             return "Couldn't find that match. Check the ID, or try again later if you just finished it.", None
-        problem = problem_with(match, account_id, interaction.created_at)
+        problem = problem_with(match, account_id, interaction.created_at, points.earliest_game(guild_id))
         if problem:
             return problem, None
         # someone from either team might have logged it already. then this pays whoever linked their steam since

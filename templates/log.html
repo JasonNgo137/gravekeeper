@@ -1,30 +1,37 @@
 {% extends "base.html" %}
 {% block title %}{{ member.name }}'s activity log{% endblock %}
+{% block nav %}
+<li><a href="/members/{{ member.id }}">{{ member.name }}</a></li>
+<li><form method="post" action="/logout"><button class="outline secondary">Log out</button></form></li>
+{% endblock %}
 {% block content %}
-<nav>
-<a href="/">Leaderboard</a>
-<a href="/members/{{ member.id }}">{{ member.name }}</a>
-</nav>
+<hgroup>
 <h1>{{ member.name }}'s activity log</h1>
-<p>Total points: {{ points }}</p>
+<p>Total XP: {{ "{:,}".format(xp) }}. Points left to spend: {{ "{:,}".format(points) }}</p>
+</hgroup>
 
-<h2>Where the points came from</h2>
-<table>
+<section id="sources">
+<h2>Where it came from</h2>
+<p>Most things count as both XP and points. Events list their XP under events and their points under event points. The shop and staff points only change points, and staff XP only changes XP.</p>
+<table class="striped">
 <thead>
-<tr><th>Source</th><th>Points</th><th>Log entries</th></tr>
+<tr><th>Source</th><th>Amount</th><th>Log entries</th></tr>
 </thead>
 <tbody>
 {% for total in totals %}
-<tr><td><a href="?kind={{ total.kind|urlencode }}">{{ total.kind }}</a></td><td>{{ total.points }}</td><td>{{ total.entries }}</td></tr>
+<tr><td><a href="?kind={{ total.kind|urlencode }}">{{ total.kind }}</a></td><td>{{ "{:,}".format(total.points) }}</td><td>{{ "{:,}".format(total.entries) }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
+</section>
 
+<section id="log">
 <h2>Activity log{% if kind %}: {{ kind }}{% endif %}</h2>
 {% if kind %}<p><a href="?">Show everything</a></p>{% endif %}
-<table>
+<div class="overflow-auto">
+<table class="striped">
 <thead>
-<tr><th>Time (Eastern)</th><th>Points</th><th>Reason</th><th>Event</th><th>Logged by</th><th>Counts</th></tr>
+<tr><th>Time (Eastern)</th><th>Amount</th><th>Reason</th><th>Event</th><th>Logged by</th><th>Counts</th></tr>
 </thead>
 <tbody>
 {% for entry in entries %}
@@ -39,11 +46,16 @@
 {% endfor %}
 </tbody>
 </table>
-<p>Page {{ page }} of {{ pages }}</p>
+</div>
 <nav>
+<ul>
+<li>Page {{ page }} of {{ pages }}</li>
+</ul>
+<ul>
 {% set filter = "&kind=" ~ kind|urlencode if kind else "" %}
-{% if page > 1 %}<a href="?page={{ page - 1 }}{{ filter }}">Newer</a>{% endif %}
-{% if page < pages %}<a href="?page={{ page + 1 }}{{ filter }}">Older</a>{% endif %}
+{% if page > 1 %}<li><a href="?page={{ page - 1 }}{{ filter }}">Newer</a></li>{% endif %}
+{% if page < pages %}<li><a href="?page={{ page + 1 }}{{ filter }}">Older</a></li>{% endif %}
+</ul>
 </nav>
-<form method="post" action="/logout"><button>Log out</button></form>
+</section>
 {% endblock %}

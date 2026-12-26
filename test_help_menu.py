@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 
 from help_menu import HelpMenu, commands_by_topic, help_command
-from mod_points import ModPoints
+from mod_points import mod_commands
 
 MEMBER = discord.Permissions(send_messages=True)
 MOD = discord.Permissions(send_messages=True, manage_guild=True)
@@ -30,7 +30,7 @@ class HelpTest(unittest.IsolatedAsyncioTestCase):
         self.tree = app_commands.CommandTree(discord.Client(intents=discord.Intents.none()))
         for command in (
             make_command("leaderboard"), make_command("logevent", manage_events=True),
-            make_command("brandnew"), ModPoints(), help_command,
+            make_command("brandnew"), *mod_commands(), help_command,
         ):
             self.tree.add_command(command)
 
@@ -46,11 +46,11 @@ class HelpTest(unittest.IsolatedAsyncioTestCase):
         return {topic: [command.qualified_name for command in commands] for topic, commands in topics.items()}
 
     def test_members_only_see_what_they_can_use(self):
-        self.assertEqual(self.names(MEMBER), {"Points": ["leaderboard"], "Other": ["brandnew", "help"]})
+        self.assertEqual(self.names(MEMBER), {"XP and points": ["leaderboard"], "Other": ["brandnew", "help"]})
 
     def test_mods_see_their_commands_too(self):
         names = self.names(MOD)
-        self.assertIn("points resetall", names["Points"])
+        self.assertIn("points undo", names["XP and points"])
         self.assertNotIn("Events", names)  # needs Manage Events, which this mod doesn't have
         self.assertEqual(self.names(discord.Permissions.all())["Events"], ["logevent"])
 
@@ -65,13 +65,13 @@ class HelpTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_topic_button_shows_what_each_command_does(self):
         menu = HelpMenu(self.click())
-        button = next(button for button in menu.children if button.topic == "Points")
+        button = next(button for button in menu.children if button.topic == "XP and points")
         click = self.click()
         await button.callback(click)
         [card] = click.response.edit_message.call_args.kwargs["embeds"]
-        self.assertEqual(card.title, "Points")
+        self.assertEqual(card.title, "XP and points")
         self.assertIn("About leaderboard", card.description)
-        self.assertEqual([b.topic for b in menu.children if b.disabled], ["Points"])
+        self.assertEqual([b.topic for b in menu.children if b.disabled], ["XP and points"])
 
         await menu.on_timeout()
         click.edit_original_response.assert_awaited_once_with(view=None)

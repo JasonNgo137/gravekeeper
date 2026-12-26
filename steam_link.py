@@ -46,8 +46,7 @@ class SteamLinker:
         ))
         await interaction.response.send_message(
             "Click **Connect** and authorize Gravekeeper on Discord. This message updates when you're done.\n"
-            "The bot sees your username and connected accounts, and only saves your Steam ID.\n"
-            "If this server logs games automatically, your new games will be posted here too.",
+            "The bot sees your username and connected accounts, and only saves your Steam ID.",
             view=button, ephemeral=True,
         )
         await asyncio.sleep(EXPIRES_AFTER)

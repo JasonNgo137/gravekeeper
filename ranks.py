@@ -34,10 +34,12 @@ def load_ranks(path=RANKS_FILE):
 
 
 def progress(ranks, total):
+    # a deleted event can leave someone below 0, and that counts as 0 here
+    total = max(total, 0)
     rank = next((rank for rank in reversed(ranks) if rank.points <= total), None)
     next_rank = next((rank for rank in ranks if rank.points > total), None)
     if next_rank is None:
         return Progress(rank, None, 100, 0)
     start = rank.points if rank else 0
-    percent = max(0, total - start) * 100 // (next_rank.points - start)
+    percent = (total - start) * 100 // (next_rank.points - start)
     return Progress(rank, next_rank, percent, next_rank.points - total)

@@ -16,8 +16,7 @@ import discord
 from activity import PAGE_SIZE, ActivityLog, ServerStats
 from discord_login import DiscordLogin
 from event_store import EventStore
-from game_log import AUTO
-from points import PointsStore
+from points import POINTS, XP, PointsStore
 from ranks import Rank, load_ranks, progress
 from website import Website
 
@@ -79,8 +78,8 @@ class WebsiteTest(unittest.IsolatedAsyncioTestCase):
             return await self.visit(f"/loggedin?code=good&state={fields['state'][0]}")
 
     async def test_leaderboard_is_public_and_names_are_escaped(self):
-        self.assertIn("No points earned", (await self.visit("/"))[1])
-        self.store.adjust(GUILD, ALICE, 5, MOD, "test", NOW)
+        self.assertIn("No XP earned", (await self.visit("/"))[1])
+        self.store.adjust(XP, GUILD, ALICE, 5, MOD, "test", NOW)
         status, page = await self.visit("/?period=month")
         self.assertEqual(status, 200)
         self.assertIn("&lt;script&gt;alice", page)
@@ -88,7 +87,7 @@ class WebsiteTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f'href="/members/{ALICE}"', page)
 
     async def test_logs_are_for_staff_only(self):
-        self.store.adjust(GUILD, ALICE, 5, MOD, "secret reason", NOW)
+        self.store.adjust(XP, GUILD, ALICE, 5, MOD, "secret reason", NOW)
         path = f"/members/{ALICE}/log"
         for expected in (401, 403):
             status, page = await self.visit(path)
@@ -99,22 +98,26 @@ class WebsiteTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.log_in(MOD), (302, path))
         status, page = await self.visit(path)
         self.assertEqual(status, 200)
-        self.assertIn("adjusted by Mod: secret reason", page)
+        self.assertIn("xp changed by Mod: secret reason", page)
 
     async def test_profile_is_public_but_shows_no_log(self):
-        self.store.adjust(GUILD, ALICE, 25, MOD, "secret reason", NOW)
-        with patch("website.load_ranks", return_value=[Rank("Low", 0), Rank("High", 100)]):
+        self.store.adjust(XP, GUILD, ALICE, 25, MOD, "secret reason", NOW)
+        self.store.adjust(XP, GUILD, ALICE, 4321, MOD, "long ago", NOW - timedelta(days=60))
+        with patch("website.load_ranks", return_value=[Rank("Low", 0), Rank("High", 9999)]):
             status, page = await self.visit(f"/members/{ALICE}")
             front = (await self.visit("/"))[1]
         self.assertEqual(status, 200)
         self.assertIn("Rank: Low", page)
-        self.assertIn("75 points to High", page)
+        self.assertIn("XP this week: <strong>25<", page)
+        # nothing that gives away the total, 4346
+        self.assertNotIn("4,3", page)
+        self.assertNotIn("High", page)
         self.assertNotIn("secret reason", page)
         self.assertIn("<td>Low</td>", front)
         self.assertEqual((await self.visit(f"/members/{BOB}"))[0], 404)
 
     async def test_losing_staff_locks_you_out(self):
-        self.store.adjust(GUILD, ALICE, 5, MOD, "test", NOW)
+        self.store.adjust(XP, GUILD, ALICE, 5, MOD, "test", NOW)
         await self.log_in(MOD)
         with patch.dict(NAMES):
             del NAMES[MOD]
@@ -154,14 +157,14 @@ class WebsiteTest(unittest.IsolatedAsyncioTestCase):
             "/members/9999999999999999999/log", "/members/abc", "/static/../bot.py",
         ):
             self.assertEqual((await self.visit(path))[0], 404)
-        self.store.adjust(GUILD, ALICE, 5, MOD, "test", NOW)
+        self.store.adjust(XP, GUILD, ALICE, 5, MOD, "test", NOW)
         for page in ("0", "-1", "abc", "999", "9" * 5000):
             status, text = await self.visit(f"/members/{ALICE}/log?page={page}&kind=nope")
             self.assertEqual(status, 200)
             self.assertIn("Page 1 of 1", text)
 
     async def test_people_who_left_still_have_a_name(self):
-        self.store.adjust(GUILD, GONE, 5, MOD, "test", NOW)
+        self.store.adjust(XP, GUILD, GONE, 5, MOD, "test", NOW)
         self.assertIn("Gone (not in the server)", (await self.visit("/"))[1])
 
     async def test_shows_who_logged_their_own_games(self):
@@ -173,11 +176,6 @@ class WebsiteTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("alice", page)
         self.assertNotIn("(themselves)", page)
 
-    async def test_games_the_bot_found_say_so(self):
-        self.store.log_game(GUILD, 777, AUTO, {1: ALICE}, 3, NOW)
-        await self.log_in(MOD)
-        self.assertIn("<td>the bot</td>", (await self.visit(f"/members/{ALICE}/log"))[1])
-
 
 class ActivityLogTest(unittest.TestCase):
     def setUp(self):
@@ -187,14 +185,20 @@ class ActivityLogTest(unittest.TestCase):
         self.log = ActivityLog(self.store)
 
     def test_resets_stay_in_the_log_in_order(self):
-        self.store.adjust(GUILD, ALICE, 5, MOD, "before", NOW)
+        self.store.adjust(XP, GUILD, ALICE, 5, MOD, "before", NOW)
         self.store.reset(GUILD, [ALICE], MOD, "cheating", NOW)
-        self.store.adjust(GUILD, ALICE, 2, MOD, "after", NOW)
+        self.store.adjust(XP, GUILD, ALICE, 2, MOD, "after", NOW)
         entries = self.log.entries(GUILD, ALICE)
         self.assertEqual([entry.amount for entry in entries], [2, None, 5])
         self.assertEqual([entry.counts for entry in entries], [1, 1, 0])
         self.assertIn("cheating", entries[1].reason)
-        self.assertEqual(self.log.totals(GUILD, ALICE), [("staff changes", 3, 2)])
+        self.assertEqual(self.log.totals(GUILD, ALICE), [("staff XP", 2, 2), ("staff changes", 1, 0)])
+
+    def test_staff_xp_and_points_stay_apart(self):
+        self.store.adjust(XP, GUILD, ALICE, 5, MOD, "test", NOW)
+        self.store.adjust(POINTS, GUILD, ALICE, 90, MOD, "test", NOW)
+        self.assertEqual(self.log.totals(GUILD, ALICE), [("staff points", 1, 90), ("staff XP", 1, 5)])
+        self.assertEqual(self.log.earned(GUILD, ALICE, 0), [("staff XP", 1, 5)])
 
     def test_totals_and_filter(self):
         self.store.add_invite(GUILD, BOB, ALICE)
@@ -210,11 +214,14 @@ class ActivityLogTest(unittest.TestCase):
         self.assertEqual(self.log.server_stats(GUILD), ServerStats(0, 0, 0, 0))
         self.store.log_game(GUILD, 777, BOB, {1: ALICE, 2: BOB}, 3, NOW)
         self.store.reset(GUILD, [BOB], MOD, "cheating", NOW)
+        # spending everything doesn't take away what was earned
+        with self.store.db:
+            self.store.spend(GUILD, ALICE, 3, "shop 1", NOW.timestamp())
         self.assertEqual(self.log.server_stats(GUILD), ServerStats(1, 3, 1, 0))
 
     def test_pages(self):
         for number in range(PAGE_SIZE + 1):
-            self.store.adjust(GUILD, ALICE, 1, MOD, str(number), NOW)
+            self.store.adjust(XP, GUILD, ALICE, 1, MOD, str(number), NOW)
         self.assertEqual(len(self.log.entries(GUILD, ALICE)), PAGE_SIZE)
         last, = self.log.entries(GUILD, ALICE, page=2)
         self.assertTrue(last.reason.endswith(": 0"))
@@ -227,6 +234,7 @@ class RanksTest(unittest.TestCase):
         self.assertEqual(progress(ranks, 10), (ranks[0], ranks[1], 0, 20))
         self.assertEqual(progress(ranks, 99), (ranks[1], None, 100, 0))
         self.assertEqual(progress([], 99), (None, None, 100, 0))
+        self.assertEqual(progress([Rank("Start", 0), Rank("Low", 10)], -5), (("Start", 0), ("Low", 10), 0, 10))
 
     def test_a_broken_file_means_no_ranks(self):
         with tempfile.TemporaryDirectory() as folder, patch("builtins.print"):
