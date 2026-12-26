@@ -2,7 +2,7 @@
 
 A community-driven Discord bot for the Deadlock Night Shift (DLNS) hackathon. Members earn XP and points by chatting and playing Deadlock. XP decides their rank and their place on the weekly and monthly leaderboard, and points are money for the shop.
 
-**Status:** in progress. Everything under Commands is built. Player stats, match predictions and Twitch and YouTube chat points are still ideas.
+**Status:** everything under [Commands](#commands) is built. What could come next is under [Future ideas](#future-ideas).
 
 ## How XP and points work
 
@@ -212,6 +212,16 @@ python3 -m unittest
 | `templates/`, `static/` | The web pages and their styling |
 | `deadlock_api.py` | Match, player and hero lookups |
 | `dlns_probe.py` | A separate script for finding matches in the Deadlock API |
+
+## Future ideas
+
+None of these are built yet. They could be added later:
+
+- **Twitch and YouTube chat:** earn XP and points for chatting on the stream during a show. Members would link their account through Discord, the same way `/linksteam` works, with a limit so spam doesn't pay.
+- **`/player`:** a pro player's stats from Night Shift games.
+- **`/lastshift`:** a recap of the last show.
+- **`/clockin`:** a countdown to the next show.
+- **Match predictions:** guess who wins before a match starts.
 
 ## Credits
 
