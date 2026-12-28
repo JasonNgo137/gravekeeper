@@ -1,8 +1,20 @@
 # Gravekeeper
 
-A community-driven Discord bot for the Deadlock Night Shift (DLNS) hackathon. Members earn XP and points by chatting and playing Deadlock. XP decides their rank and their place on the weekly and monthly leaderboard, and points are money for the shop.
+Gravekeeper is a Discord bot that gives the Deadlock Night Shift (DLNS) community reasons to talk, play and do things together. Members earn XP and points for chatting, hanging out in voice and posting their Deadlock games, and the whole server can work toward a shared goal.
 
-**Status:** everything under [Commands](#commands) is built. What could come next is under [Future ideas](#future-ideas).
+It was made for the Night Shift Hackathon.
+
+## What the community can do
+
+- **Hang out together.** Chatting in the server earns XP and points. So does sitting in voice chat with other people, joining community events and inviting friends who become active.
+- **Post your Deadlock games.** Link your Steam account once with `/linksteam`, then use `/loggame` with a match ID. The bot checks that the match is real, posts a summary for everyone to see, and pays everyone in it who linked their Steam. That includes both teams, so it's worth getting your friends to link too.
+- **Reach a goal as a server.** Mods start a community goal, like 10,000 XP in 7 days. What everyone earns fills one progress bar, and the card shows who helped the most. It can come with a reward from the staff.
+- **Climb the ranks.** XP moves you up server ranks named after Deadlock's, and the bot can announce each new one. `/profile` shows how far you are from the next rank, and `/leaderboard` shows who earned the most this week or month.
+- **Spend your points.** `/shop` has rewards like a shoutout or a message that a team reads out before their game. Spending points never lowers your XP or rank.
+
+**New here?** Send 3 messages to earn your first XP and points, then run `/profile` to see your rank. `/help` shows everything you can use.
+
+The rest of this page has the exact rules, [every command](#commands), and [how to run the bot yourself](#run-it-yourself). Everything described here is built, except what's under [Future ideas](#future-ideas).
 
 ## How XP and points work
 
