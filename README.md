@@ -188,7 +188,7 @@ To host it on [Railway](https://railway.com), attach a volume so that file survi
 
 ## Tests
 
-The tests don't need Discord or the internet.
+The tests are in `tests/`. They don't need Discord or the internet. Run them from the main folder:
 
 ```
 python3 -m unittest
@@ -223,7 +223,8 @@ python3 -m unittest
 | `discord_login.py` | Logs people in with Discord, for the website and `/linksteam` |
 | `templates/`, `static/` | The web pages and their styling |
 | `deadlock_api.py` | Match, player and hero lookups |
-| `dlns_probe.py` | A separate script for finding matches in the Deadlock API |
+| `tests/` | The tests |
+| `scripts/dlns_probe.py` | A separate script for finding matches in the Deadlock API |
 
 ## Future ideas
 

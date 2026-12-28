@@ -1,7 +1,7 @@
 # dlns_probe.py - figure out if DLNS games are even in the deadlock api
 #
-# python3 dlns_probe.py match 12345678         -> does the api have this match? heroes/items/kda?
-# python3 dlns_probe.py hunt <pro name or id>   -> find private lobby games in a pro's history (= DLNS candidates)
+# python3 scripts/dlns_probe.py match 12345678         -> does the api have this match? heroes/items/kda?
+# python3 scripts/dlns_probe.py hunt <pro name or id>   -> find private lobby games in a pro's history (= DLNS candidates)
 #
 # only uses the python standard library so no pip install needed
 
@@ -129,7 +129,7 @@ def hunt(who):
 
 if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] not in ("match", "hunt"):
-        sys.exit(__doc__ or "usage: python3 dlns_probe.py match <id>  |  python3 dlns_probe.py hunt <name or id>")
+        sys.exit(__doc__ or "usage: python3 scripts/dlns_probe.py match <id>  |  python3 scripts/dlns_probe.py hunt <name or id>")
     if sys.argv[1] == "match":
         probe_match(sys.argv[2])
     else:
