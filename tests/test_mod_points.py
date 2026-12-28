@@ -7,10 +7,10 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from mod_points import ModChanges, Resets
-from points import POINTS, XP, PointsStore
-from rank_ups import RankStore
-from ranks import Rank
+from gravekeeper.mod_points import ModChanges, Resets
+from gravekeeper.points import POINTS, XP, PointsStore
+from gravekeeper.rank_ups import RankStore
+from gravekeeper.ranks import Rank
 
 GUILD = 1
 ALICE = SimpleNamespace(id=10, mention="<@10>", bot=False)

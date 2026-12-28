@@ -9,10 +9,10 @@ from unittest.mock import AsyncMock, patch
 
 import discord
 
-import profile_card
-from bars import PIECES, STEPS, ProgressBars, piece_name
-from points import XP, PointsStore
-from ranks import Rank
+from gravekeeper import profile_card
+from gravekeeper.bars import PIECES, STEPS, ProgressBars, piece_name
+from gravekeeper.points import XP, PointsStore
+from gravekeeper.ranks import Rank
 
 GUILD = 1
 MOD = 30

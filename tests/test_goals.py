@@ -9,10 +9,10 @@ from unittest.mock import AsyncMock
 
 import discord
 
-from bars import ProgressBars
-from goal_store import GoalStore
-from goals import GoalCommands, GoalKeeper, goal_card, percent, result_card
-from points import POINTS, XP, PointsStore
+from gravekeeper.bars import ProgressBars
+from gravekeeper.goal_store import GoalStore
+from gravekeeper.goals import GoalCommands, GoalKeeper, goal_card, percent, result_card
+from gravekeeper.points import POINTS, XP, PointsStore
 
 GUILD = 1
 MOD = 99

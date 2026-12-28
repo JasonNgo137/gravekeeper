@@ -13,12 +13,12 @@ from urllib.parse import parse_qs, urlsplit
 import aiohttp
 import discord
 
-from activity import PAGE_SIZE, ActivityLog, ServerStats
-from discord_login import DiscordLogin
-from event_store import EventStore
-from points import POINTS, XP, PointsStore
-from ranks import Rank, load_ranks, progress
-from website import Website
+from gravekeeper.activity import PAGE_SIZE, ActivityLog, ServerStats
+from gravekeeper.discord_login import DiscordLogin
+from gravekeeper.event_store import EventStore
+from gravekeeper.points import POINTS, XP, PointsStore
+from gravekeeper.ranks import Rank, load_ranks, progress
+from gravekeeper.website import Website
 
 GUILD = 1
 ALICE = 10**17 + 1
@@ -103,7 +103,7 @@ class WebsiteTest(unittest.IsolatedAsyncioTestCase):
     async def test_profile_is_public_but_shows_no_log(self):
         self.store.adjust(XP, GUILD, ALICE, 25, MOD, "secret reason", NOW)
         self.store.adjust(XP, GUILD, ALICE, 4321, MOD, "long ago", NOW - timedelta(days=60))
-        with patch("website.load_ranks", return_value=[Rank("Low", 0), Rank("High", 9999)]):
+        with patch("gravekeeper.website.load_ranks", return_value=[Rank("Low", 0), Rank("High", 9999)]):
             status, page = await self.visit(f"/members/{ALICE}")
             front = (await self.visit("/"))[1]
         self.assertEqual(status, 200)
@@ -130,7 +130,7 @@ class WebsiteTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.site.sessions, {})
 
     async def test_sessions_expire(self):
-        with patch("website.SESSION_SECONDS", -1):
+        with patch("gravekeeper.website.SESSION_SECONDS", -1):
             await self.log_in(MOD)
         self.assertEqual((await self.visit(f"/members/{ALICE}/log"))[0], 401)
 

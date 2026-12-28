@@ -9,12 +9,12 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
-from points import POINTS, PointsStore
-from shop import (
+from gravekeeper.points import POINTS, PointsStore
+from gravekeeper.shop import (
     STARTER_ITEMS, AnswerForm, ConfirmView, RequestButton, ShopItems, ShopMenu, new_item_problem, shop_card,
     shop_command,
 )
-from shop_store import MAX_ITEMS, ShopItem, ShopStore, show_week_start
+from gravekeeper.shop_store import MAX_ITEMS, ShopItem, ShopStore, show_week_start
 
 GUILD = 1
 ALICE = 10

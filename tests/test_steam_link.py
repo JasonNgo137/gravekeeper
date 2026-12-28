@@ -13,9 +13,9 @@ from urllib.parse import parse_qs, urlsplit
 import aiohttp
 from aiohttp import web
 
-import discord_login
-import steam_link
-from points import PointsStore
+from gravekeeper import discord_login
+from gravekeeper import steam_link
+from gravekeeper.points import PointsStore
 
 GUILD = 1
 ALICE = 10

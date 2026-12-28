@@ -4,8 +4,8 @@
 
 from typing import NamedTuple, Optional
 
-from activity import KIND
-from codes import add_codes, new_code
+from gravekeeper.activity import KIND
+from gravekeeper.codes import add_codes, new_code
 
 # what counts toward a goal. /points changes, resets and shop spending don't move it
 COUNTED_KINDS = ("messages", "voice", "games", "events", "invites", "work", "staff XP")

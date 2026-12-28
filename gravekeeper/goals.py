@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from codes import clean_code
+from gravekeeper.codes import clean_code
 
 COLOR = discord.Color.gold()
 

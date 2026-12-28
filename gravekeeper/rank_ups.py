@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from ranks import load_ranks, progress
+from gravekeeper.ranks import load_ranks, progress
 
 CHECK_EVERY = 2  # seconds
 

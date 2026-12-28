@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import discord
 
-from points import POINTS, PointsStore
-from staff_board import MEMBERS_SHOWN, MemberTotals, StaffBoard, board_card, board_text, staffboard
+from gravekeeper.points import POINTS, PointsStore
+from gravekeeper.staff_board import MEMBERS_SHOWN, MemberTotals, StaffBoard, board_card, board_text, staffboard
 
 GUILD = 1
 MOD = 30

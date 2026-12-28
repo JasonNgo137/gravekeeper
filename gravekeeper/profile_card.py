@@ -9,9 +9,9 @@ from typing import Optional
 import discord
 from discord import app_commands
 
-from activity import ActivityLog
-from points import period_start
-from ranks import load_ranks, progress
+from gravekeeper.activity import ActivityLog
+from gravekeeper.points import period_start
+from gravekeeper.ranks import load_ranks, progress
 
 COLOR = discord.Color.gold()
 MENU_TIMEOUT = 600  # seconds without a click. discord stops letting us edit the card after 15 minutes

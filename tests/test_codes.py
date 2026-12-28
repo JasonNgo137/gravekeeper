@@ -6,7 +6,7 @@ import sqlite3
 import unittest
 from unittest.mock import patch
 
-import codes
+from gravekeeper import codes
 
 
 class CodesTest(unittest.TestCase):
@@ -33,7 +33,7 @@ class CodesTest(unittest.TestCase):
         self.assertEqual(self.saved(), first)
 
     def test_draws_again_if_its_taken(self):
-        with patch("codes.random_code", side_effect=["AAAAAA", "AAAAAA", "BBBBBB"]):
+        with patch("gravekeeper.codes.random_code", side_effect=["AAAAAA", "AAAAAA", "BBBBBB"]):
             codes.add_codes(self.db, "things")
         self.assertEqual(self.saved(), ["AAAAAA", "BBBBBB"])
 

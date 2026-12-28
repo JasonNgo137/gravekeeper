@@ -6,8 +6,8 @@ import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from points import PointsStore
-from voice import MINUTES_TO_EARN, VoicePoints, people_hanging_out
+from gravekeeper.points import PointsStore
+from gravekeeper.voice import MINUTES_TO_EARN, VoicePoints, people_hanging_out
 
 GUILD = 1
 NOW = datetime(2026, 12, 23, 21, 0, tzinfo=timezone.utc)

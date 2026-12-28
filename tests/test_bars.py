@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock
 
 import discord
 
-from bars import PIECES, SIZE, STEPS, ProgressBars, draw_piece, text_bar
+from gravekeeper.bars import PIECES, SIZE, STEPS, ProgressBars, draw_piece, text_bar
 
 
 def fake_client(uploaded=()):

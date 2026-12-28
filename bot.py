@@ -4,7 +4,8 @@
 # the shop is in shop.py and shop_store.py,
 # ranks are in ranks.py and rank_ups.py, the /profile card is in profile_card.py,
 # the progress bars are in bars.py, the private staff totals are in staff_board.py,
-# voice points are in voice.py, the web pages are in website.py, the /help menu is in help_menu.py
+# voice points are in voice.py, the web pages are in website.py, the /help menu is in help_menu.py.
+# all of those are in the gravekeeper folder
 #
 # python3 bot.py   (with the venv on and .env filled in)
 
@@ -18,24 +19,24 @@ import discord
 from discord import app_commands
 from dotenv import load_dotenv
 
-import event_log
-from bars import ProgressBars
-from deadlock_api import DeadlockApi
-from event_store import EventStore
-from game_log import MAX_AGE, LogGamePanel, open_form
-from goal_store import GoalStore
-from goals import GoalCommands, GoalKeeper
-from help_menu import help_command
-from mod_points import mod_commands
-from points import MESSAGE_POINTS, SHOW_TZ, GameRate, MessageRate, PointsStore, WorkRate, period_start
-from profile_card import profile
-from rank_ups import RankAnnouncer, RankStore, rankchannel
-from shop import RequestButton, ShopItems, shop_command
-from shop_store import ShopStore
-from staff_board import StaffBoard, staffboard
-from steam_link import SteamLinker
-from voice import MINUTES_TO_EARN, VoicePoints
-from website import Website
+from gravekeeper import event_log
+from gravekeeper.bars import ProgressBars
+from gravekeeper.deadlock_api import DeadlockApi
+from gravekeeper.event_store import EventStore
+from gravekeeper.game_log import MAX_AGE, LogGamePanel, open_form
+from gravekeeper.goal_store import GoalStore
+from gravekeeper.goals import GoalCommands, GoalKeeper
+from gravekeeper.help_menu import help_command
+from gravekeeper.mod_points import mod_commands
+from gravekeeper.points import MESSAGE_POINTS, SHOW_TZ, GameRate, MessageRate, PointsStore, WorkRate, period_start
+from gravekeeper.profile_card import profile
+from gravekeeper.rank_ups import RankAnnouncer, RankStore, rankchannel
+from gravekeeper.shop import RequestButton, ShopItems, shop_command
+from gravekeeper.shop_store import ShopStore
+from gravekeeper.staff_board import StaffBoard, staffboard
+from gravekeeper.steam_link import SteamLinker
+from gravekeeper.voice import MINUTES_TO_EARN, VoicePoints
+from gravekeeper.website import Website
 
 # railway wipes the bot's own folder on every deploy, so over there the file goes on its volume.
 # railway sets this by itself. on a normal computer it's empty and the file sits next to bot.py

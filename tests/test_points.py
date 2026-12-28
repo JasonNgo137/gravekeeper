@@ -8,7 +8,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from points import (
+from gravekeeper.points import (
     FIRST_MESSAGES, MAX_VOICE_PAYOUTS_A_DAY, POINTS, SHOW_TZ, XP, GameRate, MessageRate, PointsStore, WorkRate,
     period_start,
 )

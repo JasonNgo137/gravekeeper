@@ -5,8 +5,8 @@
 import discord
 from discord import app_commands
 
-from points import POINTS, XP
-from server_reset import OLD_CARDS, reset_members, start_server_reset
+from gravekeeper.points import POINTS, XP
+from gravekeeper.server_reset import OLD_CARDS, reset_members, start_server_reset
 
 Amount = app_commands.Range[int, 1, 100_000]
 Reason = app_commands.Range[str, 1, 200]

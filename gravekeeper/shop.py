@@ -10,7 +10,7 @@ from typing import Optional
 import discord
 from discord import app_commands
 
-from shop_store import MAX_ITEMS, ShopItem
+from gravekeeper.shop_store import MAX_ITEMS, ShopItem
 
 MENU_TIMEOUT = 600  # seconds
 

@@ -15,10 +15,10 @@ import discord
 import jinja2
 from aiohttp import web
 
-from activity import KINDS, PAGE_SIZE, ActivityLog
-from discord_login import DiscordLogin, LoginRefused
-from points import SHOW_TZ, period_start
-from ranks import load_ranks, progress
+from gravekeeper.activity import KINDS, PAGE_SIZE, ActivityLog
+from gravekeeper.discord_login import DiscordLogin, LoginRefused
+from gravekeeper.points import SHOW_TZ, period_start
+from gravekeeper.ranks import load_ranks, progress
 
 HERE = Path(__file__).parent
 

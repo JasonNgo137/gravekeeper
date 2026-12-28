@@ -8,7 +8,7 @@ from typing import NamedTuple, Optional
 
 import discord
 
-from codes import add_codes, new_code
+from gravekeeper.codes import add_codes, new_code
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS community_events (

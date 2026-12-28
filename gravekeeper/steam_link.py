@@ -12,7 +12,7 @@ import aiohttp
 import discord
 from aiohttp import web
 
-from discord_login import DiscordLogin, LoginRefused
+from gravekeeper.discord_login import DiscordLogin, LoginRefused
 
 STEAM64_OFFSET = 76561197960265728
 EXPIRES_AFTER = 10 * 60

@@ -5,7 +5,7 @@
 from datetime import timedelta
 from typing import NamedTuple, Optional
 
-from points import SHOW_TZ
+from gravekeeper.points import SHOW_TZ
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS shop_items (

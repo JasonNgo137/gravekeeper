@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import discord
 
-from deadlock_api import ApiError
+from gravekeeper.deadlock_api import ApiError
 
 NORMAL = 1
 STREET_BRAWL = 4

@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock
 import discord
 from discord import app_commands
 
-from help_menu import HelpMenu, commands_by_topic, help_command
-from mod_points import mod_commands
+from gravekeeper.help_menu import HelpMenu, commands_by_topic, help_command
+from gravekeeper.mod_points import mod_commands
 
 MEMBER = discord.Permissions(send_messages=True)
 MOD = discord.Permissions(send_messages=True, manage_guild=True)

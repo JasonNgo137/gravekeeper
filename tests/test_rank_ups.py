@@ -9,10 +9,10 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import discord
 
-import rank_ups
-from points import XP, PointsStore
-from rank_ups import RankAnnouncer, RankStore
-from ranks import Rank
+from gravekeeper import rank_ups
+from gravekeeper.points import XP, PointsStore
+from gravekeeper.rank_ups import RankAnnouncer, RankStore
+from gravekeeper.ranks import Rank
 
 GUILD = 1
 CHANNEL = 5

@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from points import period_start
+from gravekeeper.points import period_start
 
 UPDATE_EVERY = 5  # minutes
 MEMBERS_SHOWN = 20

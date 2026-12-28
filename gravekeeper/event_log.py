@@ -6,8 +6,8 @@
 import discord
 from discord import app_commands
 
-from codes import clean_code
-from event_store import EventDraft
+from gravekeeper.codes import clean_code
+from gravekeeper.event_store import EventDraft
 
 MAX_AMOUNT = 1000
 

@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock
 
 import discord
 
-from points import PointsStore
-from rank_ups import RankStore
-from server_reset import start_server_reset
+from gravekeeper.points import PointsStore
+from gravekeeper.rank_ups import RankStore
+from gravekeeper.server_reset import start_server_reset
 
 SERVER = SimpleNamespace(id=1, name="Night Shift", owner_id=1)
 OWNER, ADMIN, OTHER_ADMIN, MEMBER = (SimpleNamespace(id=id, mention=f"<@{id}>") for id in (1, 2, 3, 4))

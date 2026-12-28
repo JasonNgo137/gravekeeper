@@ -7,9 +7,9 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from deadlock_api import ApiError, Match, Player, left_early, parse_match
-from game_log import NORMAL, LogGameForm, parse_match_id, problem_with, summary
-from points import PointsStore
+from gravekeeper.deadlock_api import ApiError, Match, Player, left_early, parse_match
+from gravekeeper.game_log import NORMAL, LogGameForm, parse_match_id, problem_with, summary
+from gravekeeper.points import PointsStore
 
 GUILD = 1
 ALICE = 10

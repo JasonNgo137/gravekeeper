@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
-from activity import ActivityLog
-from event_log import (
+from gravekeeper.activity import ActivityLog
+from gravekeeper.event_log import (
     ChangeView, LogEventPanel, delete_event, eventchannel, open_edit, open_form, parse_amount, problem_with,
     suggest_events, summary
 )
-from event_store import EventDraft, EventStore
-from points import XP, PointsStore
+from gravekeeper.event_store import EventDraft, EventStore
+from gravekeeper.points import XP, PointsStore
 
 GUILD = 1
 LOGGER = 98

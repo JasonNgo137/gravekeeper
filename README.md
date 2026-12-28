@@ -92,7 +92,7 @@ Members climb server ranks by being active. They use Deadlock's rank names, with
 
 Mods can pick a channel with `/rankchannel`, and the bot posts there when someone reaches a new rank. Losing XP and earning it back isn't announced again, unless a mod reset them with `/reset`, which starts them over. Turning the posts off and on starts fresh from everyone's current points.
 
-Ranks go by XP, which is everything a member has earned. Spending points in the shop never lowers it. They're set in `ranks.json`, lowest to highest, where `points` is the XP a rank takes:
+Ranks go by XP, which is everything a member has earned. Spending points in the shop never lowers it. They're set in `gravekeeper/ranks.json`, lowest to highest, where `points` is the XP a rank takes:
 
 ```
 [
@@ -101,7 +101,7 @@ Ranks go by XP, which is everything a member has earned. Spending points in the 
 ]
 ```
 
-The bars on `/profile` and the goal card are small emoji the bot draws and uploads to itself the first time it starts. To change their color, edit `FILLED` in `bars.py` and restart the bot.
+The bars on `/profile` and the goal card are small emoji the bot draws and uploads to itself the first time it starts. To change their color, edit `FILLED` in `gravekeeper/bars.py` and restart the bot.
 
 ## The website
 
@@ -199,6 +199,14 @@ python3 -m unittest
 | File | What it's for |
 | --- | --- |
 | `bot.py` | Starts the bot and holds the commands |
+| `gravekeeper/` | Everything the bot does, listed below |
+| `tests/` | The tests |
+| `scripts/dlns_probe.py` | A separate script for finding matches in the Deadlock API |
+
+Inside `gravekeeper/`:
+
+| File | What it's for |
+| --- | --- |
 | `points.py` | Points, leaderboard, invites and Steam links |
 | `help_menu.py` | The `/help` menu |
 | `mod_points.py` | The `/xp`, `/points` and `/reset` commands mods use to fix mistakes |
@@ -223,8 +231,6 @@ python3 -m unittest
 | `discord_login.py` | Logs people in with Discord, for the website and `/linksteam` |
 | `templates/`, `static/` | The web pages and their styling |
 | `deadlock_api.py` | Match, player and hero lookups |
-| `tests/` | The tests |
-| `scripts/dlns_probe.py` | A separate script for finding matches in the Deadlock API |
 
 ## Future ideas
 
@@ -238,6 +244,6 @@ None of these are built yet. They could be added later:
 
 ## Credits
 
-The website uses [Pico CSS](https://picocss.com) 2.1.1 by Pico, under the MIT license. It's in `static/pico.min.css`, unchanged, with its license beside it. The font is [Poppins](https://github.com/itfoundry/Poppins), under the SIL Open Font License, in `static/fonts/`.
+The website uses [Pico CSS](https://picocss.com) 2.1.1 by Pico, under the MIT license. It's in `gravekeeper/static/pico.min.css`, unchanged, with its license beside it. The font is [Poppins](https://github.com/itfoundry/Poppins), under the SIL Open Font License, in `gravekeeper/static/fonts/`.
 
 Match data comes from the community-run [Deadlock API](https://deadlock-api.com). This is a fan project and isn't affiliated with or endorsed by Valve.
